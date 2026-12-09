@@ -33,8 +33,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CallMade
-import androidx.compose.material.icons.filled.CallReceived
+import androidx.compose.material.icons.automirrored.filled.CallMade
+import androidx.compose.material.icons.automirrored.filled.CallReceived
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -744,7 +744,7 @@ private fun TransactionRowCard(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = if (item.isCredit) Icons.Filled.CallReceived else Icons.Filled.CallMade,
+                    imageVector = if (item.isCredit) Icons.AutoMirrored.Filled.CallReceived else Icons.AutoMirrored.Filled.CallMade,
                     contentDescription = if (item.isCredit) "Credit" else "Debit",
                     tint = accent,
                     modifier = Modifier.size(20.dp)

@@ -89,7 +89,7 @@ fun SplashScreen(
                     .padding(4.dp)
             ) {
                 AsyncImage(
-                    model = SanatanApiClient.LOGO_SANATANAM,
+                    model = SanatanApiClient.LOGO_SANATANAM_CIRCLE,
                     contentDescription = "Shri Sanatanam Logo",
                     placeholder = painterResource(id = R.drawable.shri_sanatanam_icon_1796843192976),
                     error = painterResource(id = R.drawable.shri_sanatanam_icon_1796843192976),

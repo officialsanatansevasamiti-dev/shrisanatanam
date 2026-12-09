@@ -17,7 +17,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -25,10 +25,11 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.3.1'
+      - name: Accept Android SDK Licenses
+        run: |
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
 
       - name: Prepare Release Keystore
         env:
@@ -37,23 +38,27 @@ jobs:
           IN_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
-            base64 -d debug.keystore.base64 > "$GITHUB_WORKSPACE/debug.keystore"
+            base64 -d debug.keystore.base64 > "$GITHUB_WORKSPACE/debug.keystore" || true
           fi
 
+          USE_GENERATED=1
           if [ -n "$IN_KEYSTORE_BASE64" ]; then
-            echo "$IN_KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/my-upload-key.jks"
+            printf '%s' "$IN_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$GITHUB_WORKSPACE/my-upload-key.jks" 2>/dev/null || true
             STORE_PW="${IN_STORE_PASSWORD:-android}"
             KEY_PW="${IN_KEY_PASSWORD:-android}"
-          else
+            if [ -s "$GITHUB_WORKSPACE/my-upload-key.jks" ] && keytool -list -keystore "$GITHUB_WORKSPACE/my-upload-key.jks" -alias upload -storepass "$STORE_PW" >/dev/null 2>&1; then
+              USE_GENERATED=0
+            fi
+          fi
+
+          if [ "$USE_GENERATED" -eq 1 ]; then
             rm -f "$GITHUB_WORKSPACE/my-upload-key.jks"
             STORE_PW="sanatanam123"
             KEY_PW="sanatanam123"
-            keytool -genkeypair -v \
+            keytool -genkeypair -noprompt \
               -keystore "$GITHUB_WORKSPACE/my-upload-key.jks" \
               -alias upload \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
+              -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass "$STORE_PW" \
               -keypass "$KEY_PW" \
               -dname "CN=Shri Sanatanam, OU=Engineering, O=Sanatan Seva Samiti, L=Jaipur, S=RJ, C=IN"
@@ -65,12 +70,11 @@ jobs:
 
       - name: Build Release APK
         run: |
-          if [ -x ./gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
-            chmod +x ./gradlew
-            ./gradlew :app:assembleRelease --no-daemon --stacktrace
-          else
-            gradle :app:assembleRelease --no-daemon --stacktrace
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ] && command -v gradle >/dev/null 2>&1; then
+            gradle wrapper --gradle-version 9.3.1 --no-daemon
           fi
+          chmod +x ./gradlew
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
       - name: Prepare shrisanatanam.apk
         run: |
@@ -96,7 +100,7 @@ jobs:
         with:
           tag_name: v1.9.${{ github.run_number }}
           name: Shri Sanatanam v1.9 (Build ${{ github.run_number }})
-          body: Official Native Kotlin Release APK (`shrisanatanam.apk`) for Shri Sanatanam & Sanatan Seva Samiti.
+          body: Official Native Kotlin Release APK (shrisanatanam.apk) for Shri Sanatanam & Sanatan Seva Samiti.
           files: shrisanatanam.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

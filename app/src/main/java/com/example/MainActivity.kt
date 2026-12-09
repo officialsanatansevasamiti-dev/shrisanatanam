@@ -107,10 +107,13 @@ class MainActivity : ComponentActivity() {
 
                     composable(AppRoutes.WELCOME) {
                         WelcomeScreen(
-                            lang = lang,
-                            onToggleLang = ::toggleLang,
-                            onFinishToLogin = {
-                                scope.launch { sessionManager.setOnboardingDone(true) }
+                            initialLang = lang,
+                            onLanguageSelected = ::setLang,
+                            onProceedToLogin = { selected ->
+                                scope.launch {
+                                    sessionManager.setLanguage(selected.code)
+                                    sessionManager.setOnboardingDone(true)
+                                }
                                 navController.navigate(AppRoutes.LOGIN) {
                                     popUpTo(AppRoutes.WELCOME) { inclusive = true }
                                     launchSingleTop = true
@@ -226,6 +229,7 @@ class MainActivity : ComponentActivity() {
                     composable(AppRoutes.DASHBOARD) {
                         DashboardScreen(
                             apiClient = apiClient,
+                            sessionManager = sessionManager,
                             lang = lang,
                             onBackToHome = {
                                 navController.popBackStack(AppRoutes.PORTAL_HOME, inclusive = false)

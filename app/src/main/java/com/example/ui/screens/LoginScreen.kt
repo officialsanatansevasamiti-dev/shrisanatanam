@@ -173,7 +173,7 @@ fun LoginScreen(
                                 .padding(2.dp)
                         ) {
                             AsyncImage(
-                                model = SanatanApiClient.LOGO_SANATANAM,
+                                model = SanatanApiClient.LOGO_SANATANAM_CIRCLE,
                                 contentDescription = "Sanatanam",
                                 placeholder = painterResource(id = R.drawable.shri_sanatanam_icon_1796843192976),
                                 contentScale = ContentScale.Crop,

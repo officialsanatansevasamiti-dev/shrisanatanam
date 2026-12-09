@@ -3,4 +3,9 @@
     <string name="brand_title">SHRI SANATANAM</string>
     <string name="samiti_title">SANATAN SEVA SAMITI</string>
     <string name="tagline_hi">धर्म • संस्कृति • संस्कार • समाजसेवा</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_sanatanam_logo">Shri Sanatanam Logo</string>
+    <string name="cd_maiya_image">Shri Sanatanam Divine Mother</string>
+    <string name="cd_guru_image">Param Pujya Sadgurudev Ji</string>
+    <string name="cd_samiti_image">Sanatan Seva Samiti Emblem</string>
 </resources>

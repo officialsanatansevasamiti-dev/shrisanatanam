@@ -28,6 +28,7 @@ class SanatanApiClient(private val sessionManager: SessionManager) {
         const val INR_WALLET_URL = "$BASE_URL/portal/inr-wallet.php"
         const val LOGOUT_URL = "$BASE_URL/logout/"
         const val LOGO_SANATANAM = "$BASE_URL/shri-sanatanam-logo.png"
+        const val LOGO_SANATANAM_CIRCLE = "$BASE_URL/shrisanatanam-logo.png"
         const val LOGO_SAMITI = "$BASE_URL/sanatansevasamiti/sanatansevasamiti.png"
         const val SAMITI_QR_URL = "$BASE_URL/admin/assets/qr.png"
         const val WALLET_QR_URL = "$BASE_URL/admin/assets/upi.png"

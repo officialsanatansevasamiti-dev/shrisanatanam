@@ -28,6 +28,24 @@ val DevanagariFontFamily = FontFamily(
     Font(R.font.noto_sans_devanagari, FontWeight.ExtraBold)
 )
 
+val CinzelDecorativeFontFamily = FontFamily(
+    Font(R.font.cinzel_decorative, FontWeight.Normal),
+    Font(R.font.cinzel_decorative, FontWeight.Bold),
+    Font(R.font.cinzel_decorative, FontWeight.Black)
+)
+
+val PoppinsFontFamily = FontFamily(
+    Font(R.font.poppins, FontWeight.Normal),
+    Font(R.font.poppins, FontWeight.Medium),
+    Font(R.font.poppins, FontWeight.SemiBold),
+    Font(R.font.poppins, FontWeight.Bold)
+)
+
+val TiroDevanagariFontFamily = FontFamily(
+    Font(R.font.tiro_devanagari_hindi, FontWeight.Normal),
+    Font(R.font.tiro_devanagari_hindi, FontWeight.Bold)
+)
+
 val Typography = Typography(
     displayLarge = TextStyle(
         fontFamily = CinzelFontFamily,

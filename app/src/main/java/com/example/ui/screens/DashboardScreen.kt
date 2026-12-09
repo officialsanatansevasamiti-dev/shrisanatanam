@@ -74,6 +74,10 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.DashboardData
 import com.example.data.SanatanApiClient
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.HeaderUserSummary
+import com.example.data.SessionManager
+import com.example.ui.components.PortalScaffoldChrome
 import com.example.ui.components.SanatanToastOverlay
 import com.example.ui.theme.Bhagwa
 import com.example.ui.theme.DarkBhagwa
@@ -102,6 +106,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun DashboardScreen(
     apiClient: SanatanApiClient,
+    sessionManager: SessionManager,
     lang: String,
     onBackToHome: () -> Unit,
     onOpenInrWallet: () -> Unit,
@@ -110,6 +115,7 @@ fun DashboardScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isHi = lang == "hi"
+    val headerUser by sessionManager.headerUserFlow.collectAsStateWithLifecycle(initialValue = HeaderUserSummary())
 
     var dashboard by remember { mutableStateOf(DashboardData()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -173,75 +179,76 @@ fun DashboardScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(PortalCream)
-    ) {
-        if (isLoading && dashboard.username.isBlank()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(color = Bhagwa)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = if (isHi) "प्रोफ़ाइल लोड हो रही है..." else "Loading dashboard...",
-                        color = SanatanTerracotta,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp
-                    )
+    Box(modifier = Modifier.fillMaxSize()) {
+        PortalScaffoldChrome(
+            headerUser = headerUser,
+            lang = lang,
+            isHomeActive = false,
+            onHomeClick = onBackToHome,
+            onOpenDashboard = { loadDashboard() }
+        ) {
+            if (isLoading && dashboard.username.isBlank()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = Bhagwa)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = if (isHi) "प्रोफ़ाइल लोड हो रही है..." else "Loading dashboard...",
+                            color = SanatanTerracotta,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp
+                        )
+                    }
                 }
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
-                    .padding(bottom = 26.dp)
-            ) {
-                // 1. Cover Photo Stage + Floating Controls
-                Box(
+            } else {
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(210.dp)
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 16.dp)
                 ) {
-                    AsyncImage(
-                        model = dashboard.coverPhotoUrl,
-                        contentDescription = "Cover Photo",
-                        placeholder = painterResource(id = R.drawable.shri_sanatanam_icon_1796843192976),
-                        error = painterResource(id = R.drawable.shri_sanatanam_icon_1796843192976),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clickable {
-                                viewerImage = dashboard.coverPhotoUrl to (if (isHi) "कवर फोटो" else "Cover Photo")
-                            }
-                            .testTag("dashboard_cover_photo")
-                    )
-
+                    // 1. Cover Photo Stage + Floating Controls
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.Black.copy(alpha = 0.42f),
-                                        Color.Transparent,
-                                        Color.Black.copy(alpha = 0.30f)
+                            .fillMaxWidth()
+                            .height(200.dp)
+                    ) {
+                        AsyncImage(
+                            model = dashboard.coverPhotoUrl,
+                            contentDescription = "Cover Photo",
+                            placeholder = painterResource(id = R.drawable.shri_sanatanam_icon_1796843192976),
+                            error = painterResource(id = R.drawable.shri_sanatanam_icon_1796843192976),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clickable {
+                                    viewerImage = dashboard.coverPhotoUrl to (if (isHi) "कवर फोटो" else "Cover Photo")
+                                }
+                                .testTag("dashboard_cover_photo")
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Black.copy(alpha = 0.42f),
+                                            Color.Transparent,
+                                            Color.Black.copy(alpha = 0.30f)
+                                        )
                                     )
                                 )
-                            )
-                    )
+                        )
 
-                    // Top Floating Icons
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                        // Top Floating Icons
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
@@ -719,6 +726,7 @@ fun DashboardScreen(
                     )
                 }
             }
+        }
         }
 
         // Side Drawer Backdrop + Panel

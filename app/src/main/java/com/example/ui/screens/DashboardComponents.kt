@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Close
@@ -118,7 +119,7 @@ fun DashboardReferralCardSection(
     LaunchedEffect(dashboard.referralLink) {
         qrBitmap = withContext(Dispatchers.Default) {
             val logoBmp = withContext(Dispatchers.IO) {
-                ImageUtils.downloadBitmap(SanatanApiClient.LOGO_SANATANAM)
+                ImageUtils.downloadBitmap(SanatanApiClient.LOGO_SANATANAM_CIRCLE)
                     ?: BitmapFactory.decodeResource(context.resources, R.drawable.shri_sanatanam_icon_1796843192976)
             }
             QrCodeUtils.generateStyledReferralQr(
@@ -509,7 +510,7 @@ fun DashboardSideDrawerContent(
         ) {
             DrawerActionRow(Icons.Filled.Home, "Home") { onClose(); onGoHome() }
             DrawerActionRow(Icons.Filled.AccountBalanceWallet, "Wallet (INR)") { onClose(); onOpenWallet() }
-            DrawerActionRow(Icons.Filled.MenuBook, "ग्रंथालय") { onClose(); onOpenUrl("${SanatanApiClient.BASE_URL}/books/") }
+            DrawerActionRow(Icons.AutoMirrored.Filled.MenuBook, "ग्रंथालय") { onClose(); onOpenUrl("${SanatanApiClient.BASE_URL}/books/") }
             DrawerActionRow(Icons.Filled.Groups, "संगम") { onClose(); onOpenUrl("${SanatanApiClient.BASE_URL}/sangam/") }
             DrawerActionRow(Icons.Filled.PlayCircle, "दृश्यम") { onClose(); onOpenUrl("${SanatanApiClient.BASE_URL}/drishyam/") }
 
