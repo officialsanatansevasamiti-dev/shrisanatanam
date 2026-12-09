@@ -96,6 +96,7 @@ fun PortalScaffoldChrome(
     isHomeActive: Boolean,
     onHomeClick: () -> Unit,
     onOpenDashboard: () -> Unit,
+    onOpenBooks: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val context = LocalContext.current
@@ -361,7 +362,11 @@ fun PortalScaffoldChrome(
                                         .border(1.dp, SanatanGoldBorder, RoundedCornerShape(14.dp))
                                         .clickable {
                                             showServicesMenu = false
-                                            openExternal(svc.url)
+                                            if (svc.title == "Books" && onOpenBooks != null) {
+                                                onOpenBooks()
+                                            } else {
+                                                openExternal(svc.url)
+                                            }
                                         }
                                         .padding(12.dp)
                                         .testTag("service_item_${svc.title.lowercase()}"),

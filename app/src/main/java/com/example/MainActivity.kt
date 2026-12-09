@@ -28,6 +28,13 @@ import com.example.ui.screens.SanatanamRegistrationScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.WelcomeScreen
 import com.example.ui.theme.ShriSanatanamTheme
+import android.net.Uri
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import com.example.ui.screens.granthalay.GranthalayBookDetailScreen
+import com.example.ui.screens.granthalay.GranthalayDashboardScreen
+import com.example.ui.screens.granthalay.GranthalayScannerScreen
+import com.example.ui.screens.granthalay.GranthalaySearchScreen
 import kotlinx.coroutines.launch
 
 object AppRoutes {
@@ -41,6 +48,13 @@ object AppRoutes {
     const val PORTAL_HOME = "portal_home"
     const val DASHBOARD = "dashboard"
     const val INR_WALLET = "inr_wallet"
+    const val GRANTHALAY_DASHBOARD = "granthalay_dashboard"
+    const val GRANTHALAY_SEARCH = "granthalay_search?q={q}"
+    const val GRANTHALAY_BOOK = "granthalay_book/{slug}"
+    const val GRANTHALAY_SCANNER = "granthalay_scanner"
+
+    fun granthalaySearch(query: String = ""): String = "granthalay_search?q=${Uri.encode(query)}"
+    fun granthalayBook(slug: String): String = "granthalay_book/${Uri.encode(slug)}"
 }
 
 class MainActivity : ComponentActivity() {
@@ -222,6 +236,11 @@ class MainActivity : ComponentActivity() {
                                 navController.navigate(AppRoutes.DASHBOARD) {
                                     launchSingleTop = true
                                 }
+                            },
+                            onOpenGranthalay = {
+                                navController.navigate(AppRoutes.GRANTHALAY_DASHBOARD) {
+                                    launchSingleTop = true
+                                }
                             }
                         )
                     }
@@ -239,6 +258,11 @@ class MainActivity : ComponentActivity() {
                                     launchSingleTop = true
                                 }
                             },
+                            onOpenGranthalay = {
+                                navController.navigate(AppRoutes.GRANTHALAY_DASHBOARD) {
+                                    launchSingleTop = true
+                                }
+                            },
                             onLoggedOut = {
                                 navController.navigate(AppRoutes.LOGIN) {
                                     popUpTo(0) { inclusive = true }
@@ -253,6 +277,123 @@ class MainActivity : ComponentActivity() {
                             apiClient = apiClient,
                             lang = lang,
                             onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(AppRoutes.GRANTHALAY_DASHBOARD) {
+                        GranthalayDashboardScreen(
+                            apiClient = apiClient,
+                            onBackToPortal = {
+                                navController.popBackStack(AppRoutes.PORTAL_HOME, inclusive = false)
+                            },
+                            onOpenBook = { slug ->
+                                navController.navigate(AppRoutes.granthalayBook(slug)) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenSearch = {
+                                navController.navigate(AppRoutes.granthalaySearch()) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenScanner = {
+                                navController.navigate(AppRoutes.GRANTHALAY_SCANNER) {
+                                    launchSingleTop = true
+                                }
+                            }
+                        )
+                    }
+
+                    composable(
+                        route = AppRoutes.GRANTHALAY_SEARCH,
+                        arguments = listOf(navArgument("q") {
+                            type = NavType.StringType
+                            defaultValue = ""
+                        })
+                    ) { backStackEntry ->
+                        val initialQ = Uri.decode(backStackEntry.arguments?.getString("q").orEmpty())
+                        GranthalaySearchScreen(
+                            apiClient = apiClient,
+                            initialQuery = initialQ,
+                            onBack = { navController.popBackStack() },
+                            onOpenGranthalayHome = {
+                                navController.navigate(AppRoutes.GRANTHALAY_DASHBOARD) {
+                                    popUpTo(AppRoutes.GRANTHALAY_DASHBOARD) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenPortalHome = {
+                                navController.popBackStack(AppRoutes.PORTAL_HOME, inclusive = false)
+                            },
+                            onOpenBook = { slug ->
+                                navController.navigate(AppRoutes.granthalayBook(slug)) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenScanner = {
+                                navController.navigate(AppRoutes.GRANTHALAY_SCANNER) {
+                                    launchSingleTop = true
+                                }
+                            }
+                        )
+                    }
+
+                    composable(
+                        route = AppRoutes.GRANTHALAY_BOOK,
+                        arguments = listOf(navArgument("slug") { type = NavType.StringType })
+                    ) { backStackEntry ->
+                        val slug = Uri.decode(backStackEntry.arguments?.getString("slug").orEmpty())
+                        GranthalayBookDetailScreen(
+                            slug = slug,
+                            apiClient = apiClient,
+                            sessionManager = sessionManager,
+                            onBack = { navController.popBackStack() },
+                            onOpenGranthalayHome = {
+                                navController.navigate(AppRoutes.GRANTHALAY_DASHBOARD) {
+                                    popUpTo(AppRoutes.GRANTHALAY_DASHBOARD) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenSearch = {
+                                navController.navigate(AppRoutes.granthalaySearch()) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenPortalHome = {
+                                navController.popBackStack(AppRoutes.PORTAL_HOME, inclusive = false)
+                            },
+                            onOpenDashboard = {
+                                navController.navigate(AppRoutes.DASHBOARD) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenWallet = {
+                                navController.navigate(AppRoutes.INR_WALLET) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenBook = { nextSlug ->
+                                navController.navigate(AppRoutes.granthalayBook(nextSlug))
+                            }
+                        )
+                    }
+
+                    composable(AppRoutes.GRANTHALAY_SCANNER) {
+                        GranthalayScannerScreen(
+                            apiClient = apiClient,
+                            onBack = { navController.popBackStack() },
+                            onOpenBook = { slug ->
+                                navController.navigate(AppRoutes.granthalayBook(slug)) {
+                                    popUpTo(AppRoutes.GRANTHALAY_SCANNER) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            },
+                            onSearchWithCode = { code ->
+                                navController.navigate(AppRoutes.granthalaySearch(code)) {
+                                    popUpTo(AppRoutes.GRANTHALAY_SCANNER) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
                         )
                     }
                 }

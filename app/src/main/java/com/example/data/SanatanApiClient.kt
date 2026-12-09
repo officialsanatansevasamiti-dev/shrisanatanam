@@ -26,9 +26,15 @@ class SanatanApiClient(private val sessionManager: SessionManager) {
         const val RECEIPT_URL = "$BASE_URL/portal/user-registration-receipt.php"
         const val DASHBOARD_URL = "$BASE_URL/portal/dashboard.php"
         const val INR_WALLET_URL = "$BASE_URL/portal/inr-wallet.php"
+        const val GRANTHALAY_URL = "$BASE_URL/granthalay/"
+        const val GRANTHALAY_SEARCH_URL = "$BASE_URL/granthalay/search.php"
+        const val GRANTHALAY_HISTORY_URL = "$BASE_URL/granthalay/history.php"
+        const val GRANTHALAY_ALL_BOOKS_URL = "$BASE_URL/granthalay/books.php"
+        const val GRANTHALAY_ABOUT_URL = "$BASE_URL/granthalay/about.php"
         const val LOGOUT_URL = "$BASE_URL/logout/"
         const val LOGO_SANATANAM = "$BASE_URL/shri-sanatanam-logo.png"
         const val LOGO_SANATANAM_CIRCLE = "$BASE_URL/shrisanatanam-logo.png"
+        const val LOGO_GRANTHALAY = "$BASE_URL/granthalay/granthalay.png"
         const val LOGO_SAMITI = "$BASE_URL/sanatansevasamiti/sanatansevasamiti.png"
         const val SAMITI_QR_URL = "$BASE_URL/admin/assets/qr.png"
         const val WALLET_QR_URL = "$BASE_URL/admin/assets/upi.png"
@@ -55,11 +61,59 @@ class SanatanApiClient(private val sessionManager: SessionManager) {
         return Html.fromHtml(cleaned, Html.FROM_HTML_MODE_LEGACY).toString().trim()
     }
 
+    fun decodeHtmlText(raw: String): String = decodeHtml(raw)
+
+    fun resolveAbsoluteUrl(path: String): String = resolveUrl(path)
+
     private fun resolveUrl(path: String): String {
         val p = path.trim()
         if (p.isEmpty()) return ""
         if (p.startsWith("http://") || p.startsWith("https://")) return p
         return "$BASE_URL/${p.trimStart('/')}"
+    }
+
+    suspend fun getHtml(url: String): ApiResult<Pair<String, String>> = withContext(Dispatchers.IO) {
+        try {
+            val req = Request.Builder()
+                .url(resolveUrl(url))
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) ShriSanatanamApp/1.9")
+                .get()
+                .build()
+            client.newCall(req).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                val finalUrl = resp.request.url.toString()
+                if (!resp.isSuccessful && body.isBlank()) {
+                    ApiResult(false, "Server returned HTTP ${resp.code}")
+                } else {
+                    ApiResult(true, data = finalUrl to body)
+                }
+            }
+        } catch (e: Exception) {
+            ApiResult(false, e.localizedMessage ?: "Network error")
+        }
+    }
+
+    suspend fun postForm(url: String, params: Map<String, String>): ApiResult<String> = withContext(Dispatchers.IO) {
+        try {
+            val formBuilder = FormBody.Builder()
+            params.forEach { (k, v) -> formBuilder.add(k, v) }
+            val req = Request.Builder()
+                .url(resolveUrl(url))
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) ShriSanatanamApp/1.9")
+                .header("X-Requested-With", "XMLHttpRequest")
+                .post(formBuilder.build())
+                .build()
+            client.newCall(req).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful && body.isBlank()) {
+                    ApiResult(false, "Server returned HTTP ${resp.code}")
+                } else {
+                    ApiResult(true, data = body)
+                }
+            }
+        } catch (e: Exception) {
+            ApiResult(false, e.localizedMessage ?: "Network error")
+        }
     }
 
     // -------------------------------------------------------------------------

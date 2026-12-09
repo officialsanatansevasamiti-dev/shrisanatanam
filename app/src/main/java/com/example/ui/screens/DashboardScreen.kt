@@ -110,6 +110,7 @@ fun DashboardScreen(
     lang: String,
     onBackToHome: () -> Unit,
     onOpenInrWallet: () -> Unit,
+    onOpenGranthalay: () -> Unit = {},
     onLoggedOut: () -> Unit
 ) {
     val context = LocalContext.current
@@ -185,7 +186,8 @@ fun DashboardScreen(
             lang = lang,
             isHomeActive = false,
             onHomeClick = onBackToHome,
-            onOpenDashboard = { loadDashboard() }
+            onOpenDashboard = { loadDashboard() },
+            onOpenBooks = onOpenGranthalay
         ) {
             if (isLoading && dashboard.username.isBlank()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -758,6 +760,7 @@ fun DashboardScreen(
                     onClose = { showDrawer = false },
                     onGoHome = onBackToHome,
                     onOpenWallet = onOpenInrWallet,
+                    onOpenGranthalay = onOpenGranthalay,
                     onOpenUrl = ::openExternal,
                     onShareProfile = { url -> shareText(url) },
                     onLogout = {

@@ -17,7 +17,8 @@ fun PortalShellScreen(
     apiClient: SanatanApiClient,
     sessionManager: SessionManager,
     lang: String,
-    onOpenDashboard: () -> Unit
+    onOpenDashboard: () -> Unit,
+    onOpenGranthalay: () -> Unit = {}
 ) {
     val headerUser by sessionManager.headerUserFlow.collectAsStateWithLifecycle(initialValue = HeaderUserSummary())
 
@@ -31,7 +32,8 @@ fun PortalShellScreen(
         lang = lang,
         isHomeActive = true,
         onHomeClick = { },
-        onOpenDashboard = onOpenDashboard
+        onOpenDashboard = onOpenDashboard,
+        onOpenBooks = onOpenGranthalay
     ) {
         // Intentionally Blank Home Page Body
         Box(modifier = Modifier.fillMaxSize())

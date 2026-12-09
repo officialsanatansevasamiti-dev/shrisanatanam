@@ -439,6 +439,7 @@ fun DashboardSideDrawerContent(
     onClose: () -> Unit,
     onGoHome: () -> Unit,
     onOpenWallet: () -> Unit,
+    onOpenGranthalay: () -> Unit = {},
     onOpenUrl: (String) -> Unit,
     onShareProfile: (String) -> Unit,
     onLogout: () -> Unit
@@ -510,7 +511,7 @@ fun DashboardSideDrawerContent(
         ) {
             DrawerActionRow(Icons.Filled.Home, "Home") { onClose(); onGoHome() }
             DrawerActionRow(Icons.Filled.AccountBalanceWallet, "Wallet (INR)") { onClose(); onOpenWallet() }
-            DrawerActionRow(Icons.AutoMirrored.Filled.MenuBook, "ग्रंथालय") { onClose(); onOpenUrl("${SanatanApiClient.BASE_URL}/books/") }
+            DrawerActionRow(Icons.AutoMirrored.Filled.MenuBook, "ग्रंथालय") { onClose(); onOpenGranthalay() }
             DrawerActionRow(Icons.Filled.Groups, "संगम") { onClose(); onOpenUrl("${SanatanApiClient.BASE_URL}/sangam/") }
             DrawerActionRow(Icons.Filled.PlayCircle, "दृश्यम") { onClose(); onOpenUrl("${SanatanApiClient.BASE_URL}/drishyam/") }
 
