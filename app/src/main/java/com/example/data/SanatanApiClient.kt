@@ -30,6 +30,7 @@ class SanatanApiClient(private val sessionManager: SessionManager) {
         const val GRANTHALAY_SEARCH_URL = "$BASE_URL/granthalay/search.php"
         const val GRANTHALAY_HISTORY_URL = "$BASE_URL/granthalay/history.php"
         const val GRANTHALAY_ALL_BOOKS_URL = "$BASE_URL/granthalay/books.php"
+        const val GRANTHALAY_MY_BOOKS_URL = "$BASE_URL/granthalay/my-books.php"
         const val GRANTHALAY_ABOUT_URL = "$BASE_URL/granthalay/about.php"
         const val LOGOUT_URL = "$BASE_URL/logout/"
         const val LOGO_SANATANAM = "$BASE_URL/shri-sanatanam-logo.png"
@@ -102,6 +103,27 @@ class SanatanApiClient(private val sessionManager: SessionManager) {
                 .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) ShriSanatanamApp/1.9")
                 .header("X-Requested-With", "XMLHttpRequest")
                 .post(formBuilder.build())
+                .build()
+            client.newCall(req).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful && body.isBlank()) {
+                    ApiResult(false, "Server returned HTTP ${resp.code}")
+                } else {
+                    ApiResult(true, data = body)
+                }
+            }
+        } catch (e: Exception) {
+            ApiResult(false, e.localizedMessage ?: "Network error")
+        }
+    }
+
+    suspend fun postJson(url: String, jsonBody: JSONObject): ApiResult<String> = withContext(Dispatchers.IO) {
+        try {
+            val req = Request.Builder()
+                .url(resolveUrl(url))
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) ShriSanatanamApp/1.9")
+                .header("X-Requested-With", "XMLHttpRequest")
+                .post(jsonBody.toString().toRequestBody(jsonMediaType))
                 .build()
             client.newCall(req).execute().use { resp ->
                 val body = resp.body?.string().orEmpty()

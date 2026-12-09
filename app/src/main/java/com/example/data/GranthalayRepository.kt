@@ -27,11 +27,18 @@ class GranthalayRepository(private val api: SanatanApiClient) {
             lower.endsWith(".php") ||
             lower.endsWith(".png") ||
             lower.endsWith(".jpg") ||
-            lower in setOf("index", "search", "scan-search", "history", "books", "about", "assets")
+            lower in setOf("index", "search", "scan-search", "history", "books", "my-books", "purchased", "about", "assets")
         ) {
             return null
         }
         return seg
+    }
+
+    fun extractCategoryCode(urlOrCode: String): String? {
+        val raw = urlOrCode.trim()
+        if (raw.isEmpty()) return null
+        if (!raw.contains("/") && !raw.contains("?") && !raw.contains("=")) return raw
+        return Regex("""[?&]cat=([^&#]+)""").find(raw)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     suspend fun fetchDashboard(): ApiResult<GranthalayDashboardData> = withContext(Dispatchers.Default) {
@@ -343,7 +350,9 @@ class GranthalayRepository(private val api: SanatanApiClient) {
 
             val price = firstText(inner, """class="[^"]*(?:price-pill|book-price|price)[^"]*"[^>]*>(.*?)</""")
                 .ifBlank { "निःशुल्क" }
-            val sub = firstText(inner, """class="[^"]*(?:book-author|author-name|fc-sub)[^"]*"[^>]*>(.*?)</""")
+            val strike = firstText(inner, """class="[^"]*price-strike[^"]*"[^>]*>(.*?)</""")
+            val sub = firstText(inner, """class="[^"]*(?:book-author|author-name|fc-sub|book-tagline)[^"]*"[^>]*>(.*?)</""")
+            val isFeat = inner.contains("featured-ribbon") || inner.contains("Featured", ignoreCase = true)
 
             out += GranthalayBookCard(
                 slug = slug,
@@ -352,7 +361,9 @@ class GranthalayRepository(private val api: SanatanApiClient) {
                 priceLabel = price,
                 isFree = price.contains("निःशुल्क") || price.contains("Free", ignoreCase = true),
                 authorOrSub = sub,
-                fullUrl = api.resolveAbsoluteUrl(href)
+                fullUrl = api.resolveAbsoluteUrl(href),
+                originalPriceLabel = strike,
+                isFeatured = isFeat
             )
         }
         return out
@@ -407,10 +418,12 @@ class GranthalayRepository(private val api: SanatanApiClient) {
             val name = firstText(chunk, """class="[^"]*author-name[^"]*"[^>]*>(.*?)</""")
                 .ifBlank { firstText(chunk, """<strong[^>]*>(.*?)</strong>""") }
             if (name.isBlank()) continue
+            val role = firstText(chunk, """class="[^"]*author-role[^"]*"[^>]*>(.*?)</""").ifBlank { "लेखक" }
             val uname = firstText(chunk, """@([A-Za-z0-9_.-]+)""")
             val books = parseGenericBookLinks(chunk)
             out += GranthalayAuthorBlock(
                 name = name,
+                role = role,
                 username = uname,
                 photoUrl = api.resolveAbsoluteUrl(photo.ifBlank { SanatanApiClient.LOGO_SANATANAM }),
                 profileUrl = api.resolveAbsoluteUrl(link.ifBlank { "${SanatanApiClient.BASE_URL}/sangam/" }),
@@ -432,10 +445,12 @@ class GranthalayRepository(private val api: SanatanApiClient) {
                 .ifBlank { firstText(chunk, """class="[^"]*sec-title[^"]*"[^>]*>(.*?)</""") }
             if (title.isBlank()) continue
             val viewAll = firstAttr(chunk, """href="([^"]*\?cat=[^"]+)"""")
+            val catCode = extractCategoryCode(viewAll).orEmpty()
             val books = parseGenericBookLinks(chunk)
             if (books.isNotEmpty()) {
                 out += GranthalayCategorySection(
                     title = title,
+                    categoryCode = catCode,
                     viewAllUrl = if (viewAll.isNotBlank()) api.resolveAbsoluteUrl(viewAll) else "",
                     books = books
                 )

@@ -2,6 +2,11 @@ package com.example.ui.screens.granthalay
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,7 +45,6 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -48,17 +53,15 @@ import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -81,6 +84,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.GranthalayBookCard
 import com.example.data.GranthalayDashboardData
+import com.example.data.GranthalayDeity
 import com.example.data.GranthalayRepository
 import com.example.data.SanatanApiClient
 import com.example.ui.theme.Bhagwa
@@ -90,12 +94,18 @@ import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.SanatanBrown
 import com.example.ui.theme.SanatanBrownLight
 import com.example.ui.theme.SanatanCard
-import com.example.ui.theme.SanatanCream
 import com.example.ui.theme.SanatanDeepOrange
 import com.example.ui.theme.SanatanGoldBorder
 import com.example.ui.theme.SanatanTerracotta
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private val SectionBorder = Color(0xFFF3D5B5)
+private val SectionHeadUnderline = Color(0xFFFFEDD5)
+private val SeeAllBg = Color(0xFFFFF7ED)
+private val SeeAllBorder = Color(0xFFFDBA74)
+private val SeeAllText = Color(0xFF9A3412)
+private val CrimsonAction = Color(0xFFB91C1C)
 
 @Composable
 fun GranthalayDashboardScreen(
@@ -103,19 +113,28 @@ fun GranthalayDashboardScreen(
     onBackToPortal: () -> Unit,
     onOpenBook: (String) -> Unit,
     onOpenSearch: () -> Unit,
-    onOpenScanner: () -> Unit
+    onOpenScanner: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenAllBooks: () -> Unit,
+    onOpenMyBooks: () -> Unit,
+    onOpenCategory: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val repo = remember(apiClient) { GranthalayRepository(apiClient) }
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
 
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var data by remember { mutableStateOf(GranthalayDashboardData()) }
-    var reloadNonce by remember { mutableStateOf(0) }
+    var reloadNonce by remember { mutableIntStateOf(0) }
+    var drawerOpen by remember { mutableStateOf(false) }
 
     fun openExternal(url: String) {
+        if (url.isBlank()) return
+        val catCode = repo.extractCategoryCode(url)
+        if (catCode != null) {
+            onOpenCategory(catCode)
+            return
+        }
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (_: Exception) {
@@ -148,39 +167,10 @@ fun GranthalayDashboardScreen(
         isLoading = false
     }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            ModalDrawerSheet(
-                drawerContainerColor = SanatanCard,
-                modifier = Modifier.width(300.dp)
-            ) {
-                GranthalayDrawerContent(
-                    onClose = { scope.launch { drawerState.close() } },
-                    onPortalHome = {
-                        scope.launch { drawerState.close() }
-                        onBackToPortal()
-                    },
-                    onOpenSearch = {
-                        scope.launch { drawerState.close() }
-                        onOpenSearch()
-                    },
-                    onOpenExternal = { url ->
-                        scope.launch { drawerState.close() }
-                        openExternal(url)
-                    },
-                    onShare = {
-                        scope.launch { drawerState.close() }
-                        shareGranthalay()
-                    }
-                )
-            }
-        }
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = PortalCream,
             topBar = {
-                // Sticky Maroon-Gold Top Search Bar (index.php)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -254,22 +244,59 @@ fun GranthalayDashboardScreen(
                             )
                         }
 
+                        // Official 44x44 square-rounded maroon-gold 3-line toggle button from index.php
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.25f))
-                                .border(1.dp, RoyalGold, CircleShape)
-                                .clickable { scope.launch { drawerState.open() } }
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF7C191D), Color(0xFF4A0E17))
+                                    )
+                                )
+                                .border(1.5.dp, Color(0xFFD4AF37), RoundedCornerShape(12.dp))
+                                .clickable { drawerOpen = true }
                                 .testTag("gl_drawer_menu_btn"),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Menu,
-                                contentDescription = "Menu",
-                                tint = ImperialGoldText,
-                                modifier = Modifier.size(22.dp)
-                            )
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(20.dp)
+                                        .height(2.5.dp)
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(Color(0xFFF5D061), Color(0xFFFEF08A), Color(0xFFD4AF37))
+                                            )
+                                        )
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .width(20.dp)
+                                        .height(2.5.dp)
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(Color(0xFFF5D061), Color(0xFFFEF08A), Color(0xFFD4AF37))
+                                            )
+                                        )
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .width(20.dp)
+                                        .height(2.5.dp)
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(Color(0xFFF5D061), Color(0xFFFEF08A), Color(0xFFD4AF37))
+                                            )
+                                        )
+                                )
+                            }
                         }
                     }
                     Box(
@@ -286,8 +313,8 @@ fun GranthalayDashboardScreen(
                     onGranthalayHome = { reloadNonce++ },
                     onSearch = onOpenSearch,
                     onPortalHome = onBackToPortal,
-                    onHistory = { openExternal(SanatanApiClient.GRANTHALAY_HISTORY_URL) },
-                    onAllBooks = { openExternal(SanatanApiClient.GRANTHALAY_ALL_BOOKS_URL) }
+                    onHistory = onOpenHistory,
+                    onAllBooks = onOpenAllBooks
                 )
             }
         ) { innerPadding ->
@@ -314,18 +341,18 @@ fun GranthalayDashboardScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding),
-                    contentPadding = PaddingValues(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     if (errorMessage != null) {
                         item {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(16.dp)
+                                    .padding(horizontal = 14.dp)
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(SanatanCard)
-                                    .border(1.dp, SanatanGoldBorder, RoundedCornerShape(16.dp))
+                                    .background(Color.White)
+                                    .border(1.5.dp, SectionBorder, RoundedCornerShape(16.dp))
                                     .padding(16.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
@@ -347,7 +374,7 @@ fun GranthalayDashboardScreen(
                         }
                     }
 
-                    // 1. Slideshow Carousel
+                    // 1. Slideshow Box (index.php .slideshow-box)
                     if (data.slides.isNotEmpty()) {
                         item {
                             GranthalaySlideshowCarousel(
@@ -362,195 +389,421 @@ fun GranthalayDashboardScreen(
                         }
                     }
 
-                    // 2. Three Format CTA Cards
+                    // 2. Three Format Action Buttons (.format-buttons-grid)
                     item {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             FormatCtaCard(
                                 emoji = "📖",
                                 label = "E-Books",
-                                bgBrush = Brush.linearGradient(listOf(GranthalayMaroonMid, GranthalaySaffron)),
+                                bgBrush = Brush.linearGradient(listOf(Color(0xFF8C1B22), Color(0xFF6B1015))),
                                 modifier = Modifier.weight(1f),
-                                onClick = { openExternal(SanatanApiClient.GRANTHALAY_ALL_BOOKS_URL) }
+                                onClick = onOpenAllBooks
                             )
                             FormatCtaCard(
                                 emoji = "🎧",
                                 label = "Audio Books",
-                                bgBrush = Brush.linearGradient(listOf(Color(0xFF0F766E), Color(0xFF0D9488))),
+                                bgBrush = Brush.linearGradient(listOf(Color(0xFF0F766E), Color(0xFF134E4A))),
                                 modifier = Modifier.weight(1f),
                                 onClick = { openExternal("${SanatanApiClient.BASE_URL}/shruti/abooks/") }
                             )
                             FormatCtaCard(
                                 emoji = "🎬",
                                 label = "Video Books",
-                                bgBrush = Brush.linearGradient(listOf(Color(0xFF9A3412), Color(0xFFEA580C))),
+                                bgBrush = Brush.linearGradient(listOf(Color(0xFFC2410C), Color(0xFF9A3412))),
                                 modifier = Modifier.weight(1f),
                                 onClick = { openExternal("${SanatanApiClient.BASE_URL}/drishyam/vbooks/") }
                             )
                         }
                     }
 
-                    // 3. Featured Books
-                    if (data.featuredBooks.isNotEmpty()) {
-                        item {
-                            BookHorizontalSection(
-                                title = "⭐ Featured Books",
-                                actionText = "सभी देखें →",
-                                books = data.featuredBooks,
-                                onActionClick = { openExternal(SanatanApiClient.GRANTHALAY_ALL_BOOKS_URL) },
-                                onBookClick = { onOpenBook(it.slug) }
-                            )
-                        }
-                    }
-
-                    // 4. Male & Female Deities
-                    if (data.maleDeities.isNotEmpty()) {
-                        item {
-                            GranthalayDeityScrollRow(
-                                title = "🔱 Male Deities",
-                                deities = data.maleDeities,
-                                onOpenDeity = { openExternal(it.profileUrl) }
-                            )
-                        }
-                    }
-                    if (data.femaleDeities.isNotEmpty()) {
-                        item {
-                            GranthalayDeityScrollRow(
-                                title = "🪷 Female Deities",
-                                deities = data.femaleDeities,
-                                onOpenDeity = { openExternal(it.profileUrl) }
-                            )
-                        }
-                    }
-
-                    // 5. Following Authors' Books (4-col compact grid)
-                    if (data.followingBooks.isNotEmpty()) {
-                        item {
-                            CompactFourColumnSection(
-                                title = "📌 जिन लेखकों को आप फ़ॉलो करते हैं उनकी पुस्तकें",
-                                books = data.followingBooks,
-                                onBookClick = { onOpenBook(it.slug) }
-                            )
-                        }
-                    }
-
-                    // 6. Purchased Books (Your Books 4-col compact grid)
-                    if (data.purchasedBooks.isNotEmpty()) {
-                        item {
-                            CompactFourColumnSection(
-                                title = "🛒 Your Books (खरीदी गई पुस्तकें)",
-                                books = data.purchasedBooks,
-                                onBookClick = { onOpenBook(it.slug) }
-                            )
-                        }
-                    }
-
-                    // 7. Author Blocks
-                    if (data.authorBlocks.isNotEmpty()) {
-                        item {
-                            Text(
-                                text = "✍️ लेखक एवं उनकी पुस्तकें",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = GranthalayMaroonDark,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
-                        }
-                        items(data.authorBlocks, key = { it.name + it.username }) { author ->
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(SanatanCard)
-                                    .border(1.dp, SanatanGoldBorder, RoundedCornerShape(16.dp))
-                                    .padding(12.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                    // 3. Featured Books (.section-block)
+                    item {
+                        SectionBlockContainer(
+                            title = "⭐ Featured Books",
+                            actionText = "सभी देखें →",
+                            onActionClick = onOpenAllBooks
+                        ) {
+                            if (data.featuredBooks.isEmpty()) {
+                                Text(
+                                    text = "अभी कोई विशेष पुस्तक उपलब्ध नहीं है।",
+                                    fontSize = 12.5.sp,
+                                    color = SanatanBrownLight,
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                )
+                            } else {
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        AsyncImage(
-                                            model = author.photoUrl,
-                                            contentDescription = author.name,
-                                            placeholder = painterResource(id = R.drawable.ic_launcher_logo),
-                                            error = painterResource(id = R.drawable.ic_launcher_logo),
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier
-                                                .size(44.dp)
-                                                .clip(CircleShape)
-                                                .border(1.5.dp, SanatanDeepOrange, CircleShape)
-                                        )
-                                        Column {
-                                            Text(
-                                                text = author.name,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 14.sp,
-                                                color = SanatanTerracotta,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            if (author.username.isNotBlank()) {
-                                                Text(
-                                                    text = "@${author.username}",
-                                                    fontSize = 11.sp,
-                                                    color = SanatanBrownLight
-                                                )
-                                            }
-                                        }
+                                    items(data.featuredBooks, key = { it.slug }) { book ->
+                                        GranthalayHorizontalBookCard(book = book, onClick = { onOpenBook(book.slug) })
                                     }
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .background(SanatanCream)
-                                            .border(1.dp, SanatanGoldBorder, RoundedCornerShape(999.dp))
-                                            .clickable { openExternal(author.profileUrl) }
-                                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                                    ) {
-                                        Text(
-                                            text = "View",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = GranthalayMaroonMid
-                                        )
-                                    }
-                                }
-                                if (author.books.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    CompactBookGrid(
-                                        books = author.books.take(4),
-                                        onBookClick = { onOpenBook(it.slug) }
-                                    )
                                 }
                             }
                         }
                     }
 
-                    // 8. Category Sections
+                    // 4. Male Deities (.section-block)
+                    if (data.maleDeities.isNotEmpty()) {
+                        item {
+                            SectionBlockContainer(
+                                title = "🔱 Male Deities",
+                                actionText = "",
+                                onActionClick = {}
+                            ) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    items(data.maleDeities, key = { it.profileUrl }) { deity ->
+                                        DeityScrollCircleCard(deity = deity, onClick = { openExternal(deity.profileUrl) })
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 5. Female Deities (.section-block)
+                    if (data.femaleDeities.isNotEmpty()) {
+                        item {
+                            SectionBlockContainer(
+                                title = "🪷 Female Deities",
+                                actionText = "",
+                                onActionClick = {}
+                            ) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    items(data.femaleDeities, key = { it.profileUrl }) { deity ->
+                                        DeityScrollCircleCard(deity = deity, onClick = { openExternal(deity.profileUrl) })
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 6. Following Books (.section-block — always displayed per index.php)
+                    item {
+                        SectionBlockContainer(
+                            title = "📌 जिन लेखकों को आप फ़ॉलो करते हैं उनकी पुस्तकें",
+                            actionText = "",
+                            onActionClick = {}
+                        ) {
+                            if (data.followingBooks.isEmpty()) {
+                                Text(
+                                    text = "अभी सुझाव के लिए कोई पुस्तक उपलब्ध नहीं है।",
+                                    fontSize = 12.5.sp,
+                                    color = SanatanBrownLight,
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                )
+                            } else {
+                                CompactBookGrid(
+                                    books = data.followingBooks.take(4),
+                                    onBookClick = { onOpenBook(it.slug) }
+                                )
+                            }
+                        }
+                    }
+
+                    // 7. Your Books (.section-block — always displayed per index.php, wired to MyBooks screen)
+                    item {
+                        SectionBlockContainer(
+                            title = "🛒 Your Books (खरीदी गई पुस्तकें)",
+                            actionText = "सभी देखें →",
+                            onActionClick = onOpenMyBooks
+                        ) {
+                            if (data.purchasedBooks.isEmpty()) {
+                                Text(
+                                    text = "आपने अभी तक कोई पुस्तक नहीं खरीदी है।",
+                                    fontSize = 12.5.sp,
+                                    color = SanatanBrownLight,
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                )
+                            } else {
+                                CompactBookGrid(
+                                    books = data.purchasedBooks.take(4),
+                                    onBookClick = { onOpenBook(it.slug) }
+                                )
+                            }
+                        }
+                    }
+
+                    // 8. Author Blocks (.section-block wrapping .author-box cards)
+                    if (data.authorBlocks.isNotEmpty()) {
+                        item {
+                            SectionBlockContainer(
+                                title = "✍️ लेखक एवं उनकी पुस्तकें",
+                                actionText = "",
+                                onActionClick = {}
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    data.authorBlocks.forEach { author ->
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(Color(0xFFFFFAF5))
+                                                .border(1.dp, SeeAllBorder, RoundedCornerShape(14.dp))
+                                                .padding(11.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .clickable { openExternal(author.profileUrl) }
+                                                ) {
+                                                    AsyncImage(
+                                                        model = author.photoUrl,
+                                                        contentDescription = author.name,
+                                                        placeholder = painterResource(id = R.drawable.ic_launcher_logo),
+                                                        error = painterResource(id = R.drawable.ic_launcher_logo),
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier
+                                                            .size(44.dp)
+                                                            .clip(CircleShape)
+                                                            .border(2.dp, Color(0xFFD97706), CircleShape)
+                                                    )
+                                                    Column {
+                                                        Text(
+                                                            text = author.name,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            fontSize = 14.sp,
+                                                            color = GranthalayMaroonDark,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            text = author.role.ifBlank { "लेखक" },
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = SeeAllText
+                                                        )
+                                                    }
+                                                }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .background(CrimsonAction)
+                                                        .clickable { openExternal(author.profileUrl) }
+                                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "View",
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color.White
+                                                    )
+                                                }
+                                            }
+                                            if (author.books.isNotEmpty()) {
+                                                Spacer(modifier = Modifier.height(10.dp))
+                                                CompactBookGrid(
+                                                    books = author.books.take(4),
+                                                    onBookClick = { onOpenBook(it.slug) }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 9. Category Sections (.section-block with native category navigation)
                     if (data.categorySections.isNotEmpty()) {
                         items(data.categorySections, key = { it.title }) { sec ->
-                            BookHorizontalSection(
+                            val targetCode = sec.categoryCode.ifBlank {
+                                repo.extractCategoryCode(sec.viewAllUrl).orEmpty()
+                            }
+                            SectionBlockContainer(
                                 title = "📂 ${sec.title}",
-                                actionText = if (sec.viewAllUrl.isNotBlank()) "सभी →" else "",
-                                books = sec.books,
-                                onActionClick = { if (sec.viewAllUrl.isNotBlank()) openExternal(sec.viewAllUrl) },
-                                onBookClick = { onOpenBook(it.slug) }
-                            )
+                                actionText = if (targetCode.isNotBlank()) "सभी →" else "",
+                                onActionClick = {
+                                    if (targetCode.isNotBlank()) onOpenCategory(targetCode)
+                                }
+                            ) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    items(sec.books, key = { it.slug }) { book ->
+                                        GranthalayHorizontalBookCard(book = book, onClick = { onOpenBook(book.slug) })
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+
+        // Right-side Slide-out Drawer matching .drawer-overlay from index.php
+        AnimatedVisibility(
+            visible = drawerOpen,
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x88450A0A))
+                    .clickable { drawerOpen = false }
+            )
+        }
+        AnimatedVisibility(
+            visible = drawerOpen,
+            enter = slideInHorizontally(initialOffsetX = { it }),
+            exit = slideOutHorizontally(targetOffsetX = { it }),
+            modifier = Modifier.align(Alignment.CenterEnd)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .width(300.dp)
+                    .fillMaxHeight(),
+                color = SanatanCard,
+                shadowElevation = 12.dp
+            ) {
+                GranthalayDrawerContent(
+                    onClose = { drawerOpen = false },
+                    onPortalHome = {
+                        drawerOpen = false
+                        onBackToPortal()
+                    },
+                    onOpenSearch = {
+                        drawerOpen = false
+                        onOpenSearch()
+                    },
+                    onOpenAllBooks = {
+                        drawerOpen = false
+                        onOpenAllBooks()
+                    },
+                    onOpenHistory = {
+                        drawerOpen = false
+                        onOpenHistory()
+                    },
+                    onOpenMyBooks = {
+                        drawerOpen = false
+                        onOpenMyBooks()
+                    },
+                    onOpenExternal = { url ->
+                        drawerOpen = false
+                        openExternal(url)
+                    },
+                    onShare = {
+                        drawerOpen = false
+                        shareGranthalay()
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionBlockContainer(
+    title: String,
+    actionText: String,
+    onActionClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        shadowElevation = 2.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.5.dp, SectionBorder, RoundedCornerShape(16.dp))
+                .padding(12.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF7C191D),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(enabled = actionText.isNotBlank(), onClick = onActionClick)
+                )
+                if (actionText.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(SeeAllBg)
+                            .border(1.dp, SeeAllBorder, RoundedCornerShape(999.dp))
+                            .clickable(onClick = onActionClick)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = actionText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = SeeAllText
+                        )
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.5.dp)
+                    .background(SectionHeadUnderline)
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun DeityScrollCircleCard(
+    deity: GranthalayDeity,
+    onClick: () -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .width(80.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp)
+    ) {
+        AsyncImage(
+            model = deity.imageUrl,
+            contentDescription = deity.name,
+            placeholder = painterResource(id = R.drawable.ic_launcher_logo),
+            error = painterResource(id = R.drawable.ic_launcher_logo),
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .border(2.dp, SanatanDeepOrange, CircleShape)
+        )
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(
+            text = deity.name,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = SanatanBrown,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            lineHeight = 14.sp
+        )
     }
 }
 
@@ -575,15 +828,15 @@ private fun GranthalaySlideshowCarousel(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 10.dp, start = 14.dp, end = 14.dp),
+            .padding(horizontal = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(185.dp)
+                .height(180.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .border(1.5.dp, RoyalGold, RoundedCornerShape(16.dp))
+                .border(1.5.dp, Color(0xFFD4AF37), RoundedCornerShape(16.dp))
         ) {
             HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
                 val slide = slides[page]
@@ -639,7 +892,7 @@ private fun GranthalaySlideshowCarousel(
         }
 
         if (slides.size > 1) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(7.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 repeat(slides.size) { i ->
                     val active = i == pagerState.currentPage
@@ -648,7 +901,7 @@ private fun GranthalaySlideshowCarousel(
                             .height(7.dp)
                             .width(if (active) 20.dp else 7.dp)
                             .clip(CircleShape)
-                            .background(if (active) GranthalayMaroonMid else Color(0xFFD6B98C))
+                            .background(if (active) Color(0xFF7C191D) else Color(0xFFD6B98C))
                     )
                 }
             }
@@ -668,92 +921,20 @@ private fun FormatCtaCard(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(bgBrush)
-            .border(1.dp, RoyalGold.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
+            .border(1.dp, Color(0xFFD4AF37).copy(alpha = 0.7f), RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 8.dp),
+            .padding(vertical = 11.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(text = emoji, fontSize = 20.sp)
-        Spacer(modifier = Modifier.height(4.dp))
+        Text(text = emoji, fontSize = 18.sp)
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = label,
             color = Color.White,
-            fontSize = 11.5.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
         )
-    }
-}
-
-@Composable
-private fun BookHorizontalSection(
-    title: String,
-    actionText: String,
-    books: List<GranthalayBookCard>,
-    onActionClick: () -> Unit,
-    onBookClick: (GranthalayBookCard) -> Unit
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = title,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = GranthalayMaroonDark,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            if (actionText.isNotBlank()) {
-                Text(
-                    text = actionText,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = GranthalaySaffron,
-                    modifier = Modifier.clickable(onClick = onActionClick)
-                )
-            }
-        }
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(books, key = { it.slug }) { book ->
-                GranthalayHorizontalBookCard(book = book, onClick = { onBookClick(book) })
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompactFourColumnSection(
-    title: String,
-    books: List<GranthalayBookCard>,
-    onBookClick: (GranthalayBookCard) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(SanatanCard)
-            .border(1.dp, SanatanGoldBorder, RoundedCornerShape(16.dp))
-            .padding(12.dp)
-    ) {
-        Text(
-            text = title,
-            fontSize = 14.5.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = GranthalayMaroonDark
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        CompactBookGrid(books = books, onBookClick = onBookClick)
     }
 }
 
@@ -790,18 +971,21 @@ private fun GranthalayDrawerContent(
     onClose: () -> Unit,
     onPortalHome: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenAllBooks: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenMyBooks: () -> Unit,
     onOpenExternal: (String) -> Unit,
     onShare: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(SanatanCard)
+            .background(Color.White)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(GranthalayMaroonDark, GranthalayMaroonMid)))
+                .background(Brush.linearGradient(listOf(Color(0xFF7C191D), Color(0xFF5C1214))))
                 .statusBarsPadding()
                 .padding(18.dp)
         ) {
@@ -823,10 +1007,10 @@ private fun GranthalayDrawerContent(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .border(1.5.dp, RoyalGold, CircleShape)
+                            .border(1.5.dp, Color(0xFFD4AF37), CircleShape)
                     )
                     Column {
-                        Text("श्री सनातनम् ग्रंथालय", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("श्री सनातनम् ग्रंथालय", color = Color(0xFFFEF3C7), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text("सनातन डिजिटल साहित्य", color = ImperialGoldText, fontSize = 11.sp)
                     }
                 }
@@ -834,14 +1018,20 @@ private fun GranthalayDrawerContent(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.14f))
+                        .background(Color.White.copy(alpha = 0.16f))
                         .clickable(onClick = onClose),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
+                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color(0xFFFEF3C7))
                 }
             }
         }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(Color(0xFFD4AF37))
+        )
 
         Column(
             modifier = Modifier
@@ -851,15 +1041,9 @@ private fun GranthalayDrawerContent(
         ) {
             DrawerRow(Icons.Filled.Home, "🏠 होम (Portal)", onPortalHome)
             DrawerRow(Icons.Filled.Search, "🔍 बुक खोजें", onOpenSearch)
-            DrawerRow(Icons.AutoMirrored.Filled.LibraryBooks, "📚 सभी पुस्तकें") {
-                onOpenExternal(SanatanApiClient.GRANTHALAY_ALL_BOOKS_URL)
-            }
-            DrawerRow(Icons.Filled.History, "🕘 Reading History") {
-                onOpenExternal(SanatanApiClient.GRANTHALAY_HISTORY_URL)
-            }
-            DrawerRow(Icons.Filled.ShoppingBag, "🛒 Purchased Books") {
-                onOpenExternal("${SanatanApiClient.GRANTHALAY_URL}purchased.php")
-            }
+            DrawerRow(Icons.AutoMirrored.Filled.LibraryBooks, "📚 सभी पुस्तकें (All Books)", onOpenAllBooks)
+            DrawerRow(Icons.Filled.History, "🕘 Reading History", onOpenHistory)
+            DrawerRow(Icons.Filled.ShoppingBag, "🛒 Purchased Books", onOpenMyBooks)
             DrawerRow(Icons.Filled.Info, "📖 ग्रंथालय के बारे में") {
                 onOpenExternal(SanatanApiClient.GRANTHALAY_ABOUT_URL)
             }
@@ -867,9 +1051,7 @@ private fun GranthalayDrawerContent(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp), color = SanatanGoldBorder)
 
-            DrawerRow(Icons.AutoMirrored.Filled.MenuBook, "📘 E-Books") {
-                onOpenExternal(SanatanApiClient.GRANTHALAY_ALL_BOOKS_URL)
-            }
+            DrawerRow(Icons.AutoMirrored.Filled.MenuBook, "📘 E-Books", onOpenAllBooks)
             DrawerRow(Icons.Filled.Headphones, "🎧 Audio Books") {
                 onOpenExternal("${SanatanApiClient.BASE_URL}/shruti/abooks/")
             }
@@ -893,7 +1075,7 @@ private fun DrawerRow(icon: ImageVector, label: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = GranthalayMaroonMid, modifier = Modifier.size(20.dp))
+        Icon(imageVector = icon, contentDescription = null, tint = Color(0xFF7C191D), modifier = Modifier.size(20.dp))
         Text(text = label, color = SanatanTerracotta, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }

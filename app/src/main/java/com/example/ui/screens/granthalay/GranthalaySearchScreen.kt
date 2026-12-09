@@ -90,7 +90,10 @@ fun GranthalaySearchScreen(
     onOpenGranthalayHome: () -> Unit,
     onOpenPortalHome: () -> Unit,
     onOpenBook: (String) -> Unit,
-    onOpenScanner: () -> Unit
+    onOpenScanner: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenAllBooks: () -> Unit,
+    onOpenCategory: (String) -> Unit
 ) {
     val context = LocalContext.current
     val repo = remember(apiClient) { GranthalayRepository(apiClient) }
@@ -301,8 +304,8 @@ fun GranthalaySearchScreen(
                 onGranthalayHome = onOpenGranthalayHome,
                 onSearch = { },
                 onPortalHome = onOpenPortalHome,
-                onHistory = { openExternal(SanatanApiClient.GRANTHALAY_HISTORY_URL) },
-                onAllBooks = { openExternal(SanatanApiClient.GRANTHALAY_ALL_BOOKS_URL) }
+                onHistory = onOpenHistory,
+                onAllBooks = onOpenAllBooks
             )
         }
     ) { innerPadding ->
@@ -444,7 +447,10 @@ fun GranthalaySearchScreen(
                                         .clip(RoundedCornerShape(14.dp))
                                         .background(SanatanCard)
                                         .border(1.dp, SanatanGoldBorder, RoundedCornerShape(14.dp))
-                                        .clickable { openExternal(cat.url) }
+                                        .clickable {
+                                            val code = repo.extractCategoryCode(cat.url)
+                                            if (code != null) onOpenCategory(code) else openExternal(cat.url)
+                                        }
                                         .padding(10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)

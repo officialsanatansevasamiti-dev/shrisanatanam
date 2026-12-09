@@ -114,7 +114,10 @@ fun GranthalayBookDetailScreen(
     onOpenPortalHome: () -> Unit,
     onOpenDashboard: () -> Unit,
     onOpenWallet: () -> Unit,
-    onOpenBook: (String) -> Unit
+    onOpenBook: (String) -> Unit,
+    onOpenReader: (String) -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenAllBooks: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -183,8 +186,8 @@ fun GranthalayBookDetailScreen(
                 onGranthalayHome = onOpenGranthalayHome,
                 onSearch = onOpenSearch,
                 onPortalHome = onOpenPortalHome,
-                onHistory = { openExternal(SanatanApiClient.GRANTHALAY_HISTORY_URL) },
-                onAllBooks = { openExternal(SanatanApiClient.GRANTHALAY_ALL_BOOKS_URL) }
+                onHistory = onOpenHistory,
+                onAllBooks = onOpenAllBooks
             )
         }
     ) { innerPadding ->
@@ -453,7 +456,7 @@ fun GranthalayBookDetailScreen(
                             Spacer(modifier = Modifier.height(14.dp))
                             if (detail.canReadBook) {
                                 Button(
-                                    onClick = { openExternal(detail.readUrl) },
+                                    onClick = { onOpenReader(detail.slug) },
                                     colors = ButtonDefaults.buttonColors(containerColor = CreditGreen),
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier
@@ -802,9 +805,9 @@ fun GranthalayBookDetailScreen(
                             purchaseStep = PurchaseModalStep.NONE
                             onOpenWallet()
                         },
-                        onReadNow = { url ->
+                        onReadNow = { _ ->
                             purchaseStep = PurchaseModalStep.NONE
-                            openExternal(url.ifBlank { detail.readUrl })
+                            onOpenReader(detail.slug)
                         }
                     )
                 }
