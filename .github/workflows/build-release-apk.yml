@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-release-apk:
     runs-on: ubuntu-latest
@@ -22,30 +25,64 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
 
-      - name: Decode Release Keystore (if configured)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+      - name: Prepare Release Keystore
+        env:
+          IN_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          IN_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          IN_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > my-upload-key.jks
+          if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
+            base64 -d debug.keystore.base64 > "$GITHUB_WORKSPACE/debug.keystore"
+          fi
+
+          if [ -n "$IN_KEYSTORE_BASE64" ]; then
+            echo "$IN_KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/my-upload-key.jks"
+            STORE_PW="${IN_STORE_PASSWORD:-android}"
+            KEY_PW="${IN_KEY_PASSWORD:-android}"
+          else
+            rm -f "$GITHUB_WORKSPACE/my-upload-key.jks"
+            STORE_PW="sanatanam123"
+            KEY_PW="sanatanam123"
+            keytool -genkeypair -v \
+              -keystore "$GITHUB_WORKSPACE/my-upload-key.jks" \
+              -alias upload \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$STORE_PW" \
+              -keypass "$KEY_PW" \
+              -dname "CN=Shri Sanatanam, OU=Engineering, O=Sanatan Seva Samiti, L=Jaipur, S=RJ, C=IN"
+          fi
+
+          echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/my-upload-key.jks" >> "$GITHUB_ENV"
+          echo "STORE_PASSWORD=$STORE_PW" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$KEY_PW" >> "$GITHUB_ENV"
 
       - name: Build Release APK
-        env:
-          KEYSTORE_PATH: ${{ secrets.KEYSTORE_BASE64 != '' && 'my-upload-key.jks' || 'debug.keystore' }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'android' }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'android' }}
         run: |
-          if [ ! -f my-upload-key.jks ] && [ -f debug.keystore.base64 ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
+          if [ -x ./gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            chmod +x ./gradlew
+            ./gradlew :app:assembleRelease --no-daemon --stacktrace
+          else
+            gradle :app:assembleRelease --no-daemon --stacktrace
           fi
-          ./gradlew :app:assembleRelease --no-daemon
 
       - name: Prepare shrisanatanam.apk
         run: |
           mkdir -p release-output
-          cp app/build/outputs/apk/release/*.apk release-output/shrisanatanam.apk
-          cp app/build/outputs/apk/release/*.apk shrisanatanam.apk
+          APK_FILE=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -z "$APK_FILE" ]; then
+            echo "Release APK not found!"
+            exit 1
+          fi
+          cp "$APK_FILE" release-output/shrisanatanam.apk
+          cp "$APK_FILE" shrisanatanam.apk
+          ls -lh shrisanatanam.apk
 
       - name: Upload shrisanatanam.apk artifact
         uses: actions/upload-artifact@v4
@@ -53,12 +90,13 @@ jobs:
           name: shrisanatanam-release-apk
           path: release-output/shrisanatanam.apk
 
-      - name: Create GitHub Release (on tag or manual dispatch)
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.9.${{ github.run_number }}
-          name: Shri Sanatanam v1.9
+          name: Shri Sanatanam v1.9 (Build ${{ github.run_number }})
+          body: Official Native Kotlin Release APK (`shrisanatanam.apk`) for Shri Sanatanam & Sanatan Seva Samiti.
           files: shrisanatanam.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
