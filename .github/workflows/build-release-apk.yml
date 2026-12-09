@@ -53,15 +53,24 @@ jobs:
 
           if [ "$USE_GENERATED" -eq 1 ]; then
             rm -f "$GITHUB_WORKSPACE/my-upload-key.jks"
-            STORE_PW="sanatanam123"
-            KEY_PW="sanatanam123"
-            keytool -genkeypair -noprompt \
-              -keystore "$GITHUB_WORKSPACE/my-upload-key.jks" \
-              -alias upload \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "$STORE_PW" \
-              -keypass "$KEY_PW" \
-              -dname "CN=Shri Sanatanam, OU=Engineering, O=Sanatan Seva Samiti, L=Jaipur, S=RJ, C=IN"
+            if [ -f "$GITHUB_WORKSPACE/debug.keystore" ]; then
+              cp "$GITHUB_WORKSPACE/debug.keystore" "$GITHUB_WORKSPACE/my-upload-key.jks"
+              STORE_PW="android"
+              KEY_PW="android"
+              keytool -changealias -alias androiddebugkey -destalias upload \
+                -keystore "$GITHUB_WORKSPACE/my-upload-key.jks" \
+                -storepass "$STORE_PW" -keypass "$KEY_PW"
+            else
+              STORE_PW="sanatanam123"
+              KEY_PW="sanatanam123"
+              keytool -genkeypair -noprompt \
+                -keystore "$GITHUB_WORKSPACE/my-upload-key.jks" \
+                -alias upload \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -storepass "$STORE_PW" \
+                -keypass "$KEY_PW" \
+                -dname "CN=Shri Sanatanam, OU=Engineering, O=Sanatan Seva Samiti, L=Jaipur, S=RJ, C=IN"
+            fi
           fi
 
           echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/my-upload-key.jks" >> "$GITHUB_ENV"
@@ -76,7 +85,7 @@ jobs:
           chmod +x ./gradlew
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Prepare shrisanatanam.apk
+      - name: Prepare shri-sanatanam.apk
         run: |
           mkdir -p release-output
           APK_FILE=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
@@ -84,15 +93,16 @@ jobs:
             echo "Release APK not found!"
             exit 1
           fi
-          cp "$APK_FILE" release-output/shrisanatanam.apk
+          cp "$APK_FILE" release-output/shri-sanatanam.apk
+          cp "$APK_FILE" shri-sanatanam.apk
           cp "$APK_FILE" shrisanatanam.apk
-          ls -lh shrisanatanam.apk
+          ls -lh shri-sanatanam.apk
 
-      - name: Upload shrisanatanam.apk artifact
+      - name: Upload shri-sanatanam.apk artifact
         uses: actions/upload-artifact@v4
         with:
-          name: shrisanatanam-release-apk
-          path: release-output/shrisanatanam.apk
+          name: shri-sanatanam-release-apk
+          path: release-output/shri-sanatanam.apk
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
@@ -100,7 +110,9 @@ jobs:
         with:
           tag_name: v1.9.${{ github.run_number }}
           name: Shri Sanatanam v1.9 (Build ${{ github.run_number }})
-          body: Official Native Kotlin Release APK (shrisanatanam.apk) for Shri Sanatanam & Sanatan Seva Samiti.
-          files: shrisanatanam.apk
+          body: Official Native Kotlin Release APK (shri-sanatanam.apk) for Shri Sanatanam & Sanatan Seva Samiti.
+          files: |
+            shri-sanatanam.apk
+            shrisanatanam.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
