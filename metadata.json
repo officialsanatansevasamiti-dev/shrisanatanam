@@ -1,0 +1,6 @@
+{
+  "name": "Shri Sanatanam",
+  "description": "Official Shri Sanatanam & Sanatan Seva Samiti Android app with Registration Portal, Samiti & Sanatanam User Registration, Receipt, Dashboard & Live INR Wallet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
